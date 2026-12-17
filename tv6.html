@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تلفزيون أحمد</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1418;color:#eef5f7;font-family:Tahoma,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit;border:0;border-radius:14px;background:#1e333d}
+button:active{background:#14918b}
+[hidden]{display:none!important}
+.page{position:fixed;top:0;left:0;right:0;bottom:0;padding:0 12px;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);display:flex;flex-direction:column;gap:10px}
+#home{justify-content:center}
+#home button{flex:0 0 30%;font-size:2rem}
+#tv{padding:0;background:#000}
+video{width:100%;height:100%;object-fit:fill}
+.over{position:absolute;background:rgba(11,20,24,.93)}
+#pair{top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+#qr{background:#fff;padding:12px;line-height:0}
+#qr img,#qr canvas{width:260px;width:min(55vmin,260px);height:auto}
+#osd{top:12px;right:12px;padding:10px 16px;border-radius:10px;font-size:1.2rem}
+#menu{top:0;bottom:0;right:0;width:min(340px,80%);overflow:auto;padding:8px}
+#menu div{padding:10px;border-radius:8px}
+#menu .on{background:#14918b}
+#remote{max-width:480px;margin:auto}
+#info{text-align:center;min-height:3em;background:#000;border-radius:10px;padding:8px}
+#remote{max-width:380px;justify-content:space-evenly;align-items:center;background:linear-gradient(#262b30,#14171a);border-radius:40px;direction:ltr}
+#remote button{background:#353c43;box-shadow:0 3px 0 #000}
+#remote button:active{background:#14918b}
+#info{width:100%;direction:rtl;min-height:2.6em}
+#remote{overflow:auto;justify-content:flex-start;gap:12px}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;direction:rtl}
+.cats button{padding:10px 2px;font-size:.95rem}
+
+.row{display:flex;width:100%;justify-content:space-around;align-items:center}
+.row>button{width:74px;height:54px;border-radius:30px!important}
+.pad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);flex-shrink:0;width:min(62vw,28vh,240px);aspect-ratio:1;background:#2b3137;border-radius:50%;padding:8px}
+.pad button{font-size:1.5rem;background:none!important;box-shadow:none!important;border-radius:50%!important}
+.pad .ok{background:#4a535b!important}
+.rock{display:flex;flex-direction:column;align-items:center;background:#353c43;border-radius:40px;width:72px}
+.rock button{width:100%;height:58px;font-size:1.6rem;box-shadow:none!important}
+.mid{display:flex;flex-direction:column;gap:10px}
+.mid button{width:84px;height:44px;direction:rtl}
+#code{padding:14px;text-align:center}
+#remote button.sel{background:#1976d2!important}
+</style>
+</head>
+<body>
+<div id="err" style="position:fixed;bottom:0;left:0;right:0;z-index:99;background:#b3261e;direction:ltr;font-size:14px"></div>
+<script>window.onerror=function(m,f,l){document.getElementById('err').innerHTML+=m+' ('+l+')<br>'};</script>
+<div id="home" class="page">
+  <button id="goTv">📺 شاشة</button>
+  <button id="goRemote">🎮 ريموت</button>
+</div>
+
+<div id="tv" class="page" hidden>
+  <video id="v" playsinline></video>
+  <div id="menu" class="over" hidden></div>
+  <div id="osd" class="over" hidden></div>
+  <div id="pair" class="over">
+    <div>امسح الباركود بكاميرا الهاتف الثاني</div>
+    <div id="qr"></div>
+    <div id="codeText">جاري التجهيز…</div>
+  </div>
+</div>
+
+<div id="join" class="page" hidden style="justify-content:center">
+  <p>امسح الباركود بالكاميرا، أو اكتب الرمز الظاهر على الشاشة:</p>
+  <input id="code" inputmode="numeric" maxlength="6">
+  <button id="connect" style="padding:14px">اتصال</button>
+</div>
+
+<div id="remote" class="page" hidden>
+  <div id="info">جاري الاتصال…</div>
+  <div class="row"><button data-k="power" style="background:#b3261e" aria-label="تشغيل">⏻</button><button data-k="mute">🔇</button></div>
+  <div class="pad">
+    <span></span><button data-k="next">▲</button><span></span>
+    <button data-k="down">◀</button><button class="ok" data-k="ok">OK</button><button data-k="up">▶</button>
+    <span></span><button data-k="prev">▼</button><span></span>
+  </div>
+  <div class="row"><button data-k="back">↩</button><button data-k="pp">⏯</button></div>
+  <div class="row">
+    <div class="rock"><button data-k="up">+</button><span>VOL</span><button data-k="down">−</button></div>
+    <div class="mid"><button data-k="weak">📶 ضعيف</button></div>
+    <div class="rock"><button data-k="next">▲</button><span>CH</span><button data-k="prev">▼</button></div>
+  </div>
+  <div class="cats">
+    <button class="lang" data-k="ar">عربي</button><button class="lang" data-k="all">الكل</button><button data-k="c:6">🇮🇶 العراق</button>
+    <button data-k="c:0">⚽ رياضة</button>
+    <button data-k="c:3">🐭 كارتون</button><button data-k="c:4">🧸 أطفال</button>
+    <button data-k="c:7">🌍 وثائقي</button>
+    <button data-k="c:8">⭐ طيور ومجد والنيل</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+const $ = id => document.getElementById(id);
+function fullscreen() { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f)
+    return; try {
+    const p = f.call(d);
+    if (p)
+        p.catch(() => { });
+}
+catch (e) { } }
+const B = 'https://iptv-org.github.io/iptv/';
+const CATS = [['رياضة', 'sports'], ['أفلام', 'movies'], ['مسلسلات', 'series'], ['كارتون', 'animation'], ['أطفال', 'kids'], ['أخبار', 'news'], ['العراق', 'countries/iq'], ['وثائقي', 'documentary'], ['مختارة', 'languages/ara', /toyor|al ?majd|nile sport|طيور الجنة|المجد|النيل للرياضة/i]].map(([n, p, f]) => [n, p.includes('/') ? p : 'categories/' + p, f]);
+let arabic = false, arSet;
+const res = n => +(n.match(/(\d{3,4})[pi]\b/) || [0, 720])[1];
+const PRE = 'ahmedtv-';
+const show = id => document.querySelectorAll('.page').forEach(p => p.hidden = p.id !== id);
+/* الشاشة */
+let list = [], cat = 0, now = 0, sel = 0, hls, conn, weak = false, osdTimer, failTimer, fails = 0, last = 0;
+let loadId = 0, dead = new Set();
+try {
+    dead = new Set(JSON.parse(sessionStorage.dead || '[]'));
+}
+catch (e) { }
+function osd(t) { $('osd').textContent = t; $('osd').hidden = false; clearTimeout(osdTimer); osdTimer = setTimeout(() => $('osd').hidden = true, 4000); }
+function tell(t) { osd(t); if (conn && conn.open)
+    conn.send({ cat, arabic, t: CATS[cat][0] + (arabic ? ' (عربي)' : '') + ' | ' + t + (weak ? ' | نت ضعيف' : '') }); }
+function load() {
+    return __awaiter(this, void 0, void 0, function* () {
+        const c = cat, mine = ++loadId;
+        list = [];
+        fails = 0;
+        clearTimeout(failTimer);
+        if (hls) {
+            hls.destroy();
+            hls = null;
+        }
+        $('v').removeAttribute('src');
+        tell('جاري تحميل القنوات…');
+        try {
+            const get = (p) => __awaiter(this, void 0, void 0, function* () { const r = yield fetch(B + p + '.m3u'); if (!r.ok)
+                throw 0; return r.text(); });
+            const text = yield get(CATS[c][1]);
+            if (arabic && !arSet)
+                arSet = new Set((yield get('languages/ara')).split('\n').map(l => l.trim()).filter(l => l.startsWith('https://')));
+            if (c !== cat || mine !== loadId)
+                return;
+            let name;
+            for (const raw of text.split('\n')) {
+                const l = raw.trim();
+                if (l.startsWith('#EXTINF'))
+                    name = l.slice(l.lastIndexOf(',') + 1);
+                else if (name && l && l[0] !== '#') {
+                    if (l.startsWith('https://') && !dead.has(l) && (!CATS[c][2] || CATS[c][2].test(name)) && (!arabic || arSet.has(l) || /[\u0600-\u06ff]/.test(name)))
+                        list.push({ name, url: l });
+                    name = null;
+                }
+            }
+            if (weak)
+                list.sort((a, b) => res(a.name) - res(b.name));
+            play(0);
+        }
+        catch (e) {
+            tell('ما تحمّلت القائمة، غيّر القسم أو تأكد من النت');
+        }
+    });
+}
+function play(i) {
+    clearTimeout(failTimer);
+    if (!list.length) {
+        tell('ماكو قنوات شغالة بهذا القسم');
+        return;
+    }
+    last = now;
+    now = sel = (i + list.length) % list.length;
+    const c = list[now], v = $('v'), label = (now + 1) + '. ' + c.name;
+    if (hls) {
+        hls.destroy();
+        hls = null;
+    }
+    tell(label);
+    drawMenu();
+    let done = false;
+    const good = () => { done = true; fails = 0; clearTimeout(failTimer); };
+    const fail = () => {
+        if (done || list[now] !== c)
+            return;
+        done = true;
+        clearTimeout(failTimer);
+        if (!navigator.onLine || ++fails > 8) {
+            tell('هواي قنوات ما اشتغلت، تأكد من النت');
+            return;
+        }
+        dead.add(c.url);
+        try {
+            sessionStorage.dead = JSON.stringify([...dead]);
+        }
+        catch (e) { }
+        list.splice(now, 1);
+        play(now);
+    };
+    failTimer = setTimeout(fail, weak ? 25000 : 12000);
+    v.onerror = fail;
+    v.onloadeddata = good;
+    if (window.Hls && Hls.isSupported()) {
+        hls = new Hls({ startLevel: 0, capLevelToPlayerSize: true, maxBufferLength: weak ? 90 : 30, liveSyncDurationCount: weak ? 5 : 2, startFragPrefetch: true, testBandwidth: false, fragLoadingMaxRetry: 8 });
+        hls.on(Hls.Events.MANIFEST_PARSED, () => { if (weak)
+            hls.currentLevel = 0; });
+        hls.on(Hls.Events.FRAG_BUFFERED, good);
+        hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal)
+            fail(); });
+        hls.loadSource(c.url);
+        hls.attachMedia(v);
+    }
+    else
+        v.src = c.url;
+    v.play().catch(() => { });
+}
+function drawMenu() {
+    $('menu').innerHTML = '';
+    list.map((c, i) => { const d = document.createElement('div'); d.textContent = (i + 1) + '. ' + c.name; if (i === sel)
+        d.className = 'on'; return d; }).forEach(d => $('menu').appendChild(d));
+    if (!$('menu').hidden)
+        if ($('menu').children[sel])
+            $('menu').children[sel].scrollIntoView(false);
+}
+function command(k) {
+    const v = $('v'), m = $('menu');
+    if (k === 'next' || k === 'prev') {
+        const s = k === 'next' ? 1 : -1;
+        if (m.hidden)
+            play(now + s);
+        else if (list.length) {
+            sel = (sel + s + list.length) % list.length;
+            drawMenu();
+        }
+    }
+    else if (k === 'power') {
+        if (v.style.visibility) {
+            v.style.visibility = '';
+            v.play();
+            osd('تشغيل');
+        }
+        else {
+            v.style.visibility = 'hidden';
+            v.pause();
+            m.hidden = true;
+            clearTimeout(failTimer);
+        }
+    }
+    else if (k === 'back') {
+        if (!m.hidden)
+            m.hidden = true;
+        else
+            play(last);
+    }
+    else if (k.startsWith('c:')) {
+        cat = +k.slice(2);
+        m.hidden = true;
+        load();
+    }
+    else if (k === 'ar' || k === 'all') {
+        arabic = k === 'ar';
+        m.hidden = true;
+        load();
+    }
+    else if (k === 'pp') {
+        if (v.paused)
+            v.play();
+        else
+            v.pause();
+    }
+    else if (k === 'ok') {
+        if (m.hidden) {
+            m.hidden = false;
+            sel = now;
+            drawMenu();
+        }
+        else {
+            m.hidden = true;
+            if (sel !== now)
+                play(sel);
+        }
+    }
+    else if (k === 'up' || k === 'down') {
+        v.muted = false;
+        v.volume = Math.min(1, Math.max(0, v.volume + (k === 'up' ? .1 : -.1)));
+        tell('الصوت ' + Math.round(v.volume * 100) + '%');
+    }
+    else if (k === 'mute') {
+        v.muted = !v.muted;
+        tell(v.muted ? 'كتم الصوت' : 'رجع الصوت');
+    }
+    else if (k === 'weak') {
+        weak = !weak;
+        if (hls)
+            hls.currentLevel = weak ? 0 : -1;
+        tell(weak ? 'تشغّل وضع النت الضعيف' : 'الجودة تلقائية');
+    }
+}
+function startTv() {
+    show('tv');
+    fullscreen();
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const peer = new Peer(PRE + code);
+    peer.on('open', () => {
+        $('qr').innerHTML = '';
+        new QRCode($('qr'), { text: location.origin + location.pathname + '?r=' + code, width: 260, height: 260 });
+        $('codeText').textContent = 'الرمز: ' + code;
+    });
+    peer.on('connection', c => {
+        if (conn)
+            conn.close();
+        conn = c;
+        c.on('open', () => { $('pair').hidden = true; if (list.length)
+            tell((now + 1) + '. ' + list[now].name);
+        else
+            load(); });
+        c.on('data', command);
+    });
+    peer.on('disconnected', () => peer.reconnect());
+    peer.on('error', () => { if (!conn) {
+        $('codeText').textContent = 'ما صار اتصال، حدّث الصفحة';
+    } });
+}
+/* الريموت */
+let rPeer, rConn;
+function startRemote(code) {
+    show('remote');
+    $('info').textContent = 'جاري الاتصال…';
+    if (rPeer)
+        rPeer.destroy();
+    rPeer = new Peer();
+    rPeer.on('open', () => {
+        rConn = rPeer.connect(PRE + code, { reliable: true });
+        rConn.on('open', () => $('info').textContent = 'متصل ✅');
+        rConn.on('data', d => {
+            $('info').textContent = d.t;
+            document.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('sel', b.dataset.k === 'c:' + d.cat || b.dataset.k === (d.arabic ? 'ar' : 'all')));
+        });
+        rConn.on('close', () => $('info').textContent = 'انقطع الاتصال، حدّث الصفحة');
+    });
+    rPeer.on('error', () => $('info').textContent = 'ما لگيت الشاشة. تأكد من الرمز وحدّث الصفحة');
+}
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (navigator.vibrate)
+    navigator.vibrate(30); if (rConn && rConn.open)
+    rConn.send(b.dataset.k); });
+$('goTv').onclick = startTv;
+$('tv').onclick = () => fullscreen();
+$('goRemote').onclick = () => show('join');
+$('connect').onclick = () => { const c = $('code').value.trim(); if (c.length === 6)
+    startRemote(c); };
+const r = new URLSearchParams(location.search).get('r');
+if (r)
+    startRemote(r);
+</script>
+</body>
+</html>
